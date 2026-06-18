@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Newton's Method Explorer</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --border-color: rgba(255, 255, 255, 0.2);
+            --text-main: #ffffff;
+            --text-muted: #cbd5e1;
+            --accent: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --tangent-color: #fb7185;
+            --root-color: #34d399;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; background-image: radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.15) 0px, transparent 50%), radial-gradient(at 100% 100%, rgba(244, 63, 94, 0.1) 0px, transparent 50%); }
+        header { padding: 1.5rem 2rem; border-bottom: 1px solid var(--border-color); background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px); z-index: 10; }
+        header h1 { font-size: 2rem; font-weight: 800; background: linear-gradient(to right, #7dd3fc, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.25rem; }
+        header p { color: var(--text-muted); font-size: 1.05rem; font-weight: 600; }
+        main { display: flex; flex: 1; overflow: hidden; }
+        .sidebar { width: 380px; background: var(--panel-bg); backdrop-filter: blur(20px); border-right: 1px solid var(--border-color); padding: 1.75rem; display: flex; flex-direction: column; gap: 1.5rem; z-index: 10; overflow-y: auto; }
+        .canvas-container { flex: 1; position: relative; overflow: hidden; background: #0f172a; cursor: crosshair; }
+        
+        h1 { margin: 0 0 0.25rem 0; font-size: 1.55rem; color: var(--text-main); font-weight: 800; letter-spacing: -0.02em; }
+        p.subtitle { color: var(--text-muted); font-size: 0.92rem; margin: 0 0 0.5rem 0; line-height: 1.3; }
+        
+        .control-group { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 0; }
+        .input-group { margin-bottom: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+        label { font-size: 0.82rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+        input[type="text"], input[type="number"], select { background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); color: var(--text-main); padding: 0.6rem 0.75rem; border-radius: 8px; font-size: 0.95rem; outline: none; transition: all 0.2s ease; font-weight: 600; }
+        input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3); }
+        select option { background: var(--bg-color); color: var(--text-main); }
+        
+        .mode-toggle { display: flex; background: rgba(0, 0, 0, 0.3); border-radius: 8px; padding: 4px; }
+        .mode-btn { flex: 1; padding: 0.75rem; border: none; background: transparent; color: var(--text-muted); border-radius: 6px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; font-size: 0.95rem; }
+        .mode-btn.active { background: var(--accent); color: #0f172a; }
+        
+        .options-panel { background: rgba(0, 0, 0, 0.2); padding: 1.1rem; border-radius: 12px; display: flex; flex-direction: column; gap: 0.85rem; border: 1px solid var(--border-color); }
+        .checkbox-group { display: flex; align-items: center; gap: 0.75rem; }
+        .checkbox-group input[type="checkbox"] { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); cursor: pointer; }
+        .checkbox-group label { text-transform: none; letter-spacing: normal; font-weight: 500; cursor: pointer; color: var(--text-main); font-size: 0.95rem; }
+        
+        .button-group { display: flex; gap: 0.6rem; margin-top: 0.15rem; flex-wrap: wrap; }
+        button { cursor: pointer; font-family: 'Inter', sans-serif; font-weight: 600; font-size: 0.92rem; padding: 0.6rem; border-radius: 8px; border: none; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        .action-btn { flex: 1; min-width: 80px; }
+        .btn-primary { background: var(--accent); color: #0f172a; box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3); }
+        .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        .btn-secondary { background: rgba(255, 255, 255, 0.1); color: var(--text-main); }
+        .btn-secondary:hover { background: rgba(255, 255, 255, 0.2); }
+        .stats-panel { background: rgba(15, 23, 42, 0.85); border-radius: 12px; padding: 1.25rem; border: 1px solid var(--border-color); z-index: 20; }
+        .stat-row { display: flex; justify-content: space-between; margin-bottom: 0.75rem; font-size: 1.05rem; }
+        .stat-row:last-child { margin-bottom: 0; }
+        .stat-label { color: var(--text-muted); font-weight: 600; }
+        .stat-value { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--text-main); }
+        
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        .instructions { background: rgba(56, 189, 248, 0.1); padding: 0.85rem; border-radius: 12px; border: 1px solid rgba(56, 189, 248, 0.3); font-size: 0.9rem; font-weight: 500; color: var(--accent); text-align: center; margin-top: auto; }
+        
+        .practice-panel { display: none; background: rgba(15, 23, 42, 0.85); border-radius: 12px; padding: 1.25rem; border: 1px solid var(--accent); z-index: 20; }
+        .floating-panel { position: absolute; box-shadow: 0 10px 25px rgba(0,0,0,0.5); backdrop-filter: blur(10px); transition: top 0.4s ease, left 0.4s ease; pointer-events: none; }
+        #stats-panel.floating-panel { width: 320px; }
+        #practice-panel.floating-panel { width: 360px; }
+        .practice-panel h3 { color: var(--accent); margin-bottom: 0.75rem; font-size: 1.1rem; }
+        .quiz-steps { list-style: none; margin: 0.5rem 0; padding: 0; }
+        .quiz-steps li { padding: 0.65rem; border-radius: 6px; margin-bottom: 0.25rem; font-size: 0.95rem; color: var(--text-muted); opacity: 0.5; transition: all 0.2s; border: 1px solid transparent; }
+        .quiz-steps li.active { opacity: 1; color: var(--text-main); background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.3); }
+        .quiz-steps li.completed { opacity: 0.8; color: var(--root-color); }
+        #practice-feedback { margin-top: 0.75rem; font-size: 0.95rem; font-weight: 700; min-height: 1.2rem; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Newton's Method Explorer</h1>
+        <p>Interactive Visualization for Calculus</p>
+    </header>
+
+    <main>
+        <aside class="sidebar">
+            <div class="mode-toggle">
+                <button class="mode-btn active" id="btn-explore" onclick="setMode('explore')">Explorer</button>
+                <button class="mode-btn" id="btn-practice" onclick="setMode('practice')">Practice</button>
+            </div>
+            
+            <div class="control-group">
+                <label for="preset-select">Teaching Examples</label>
+                <select id="preset-select">
+                    <option value="custom">-- Custom --</option>
+                    <option value="standard">Standard Convergence</option>
+                    <option value="cycle">Infinite Cycle</option>
+                    <option value="diverge">Divergence (Overshoot)</option>
+                    <option value="zero">Zero Derivative (Fails)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="function-input">Function f(x)</label>
+                <input type="text" id="function-input" value="x^3 - 2x - 5">
+            </div>
+
+            <div class="input-group">
+                <label for="guess-input">Initial Guess (x₀)</label>
+                <input type="number" id="guess-input" value="5" step="0.5">
+            </div>
+
+            <div class="button-group" id="explore-controls">
+                <button class="action-btn btn-primary" id="step-btn">Next Step</button>
+                <button class="action-btn btn-primary" id="auto-btn" style="background: var(--root-color); color: #0f172a;">Auto Run</button>
+            </div>
+            
+            <div class="button-group" style="margin-top: 0.25rem;">
+                <button class="action-btn btn-secondary" id="reset-btn">Reset Simulation</button>
+            </div>
+
+            <div class="control-group" id="display-options" style="margin-top: 0.5rem;">
+                <label>Display Options</label>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="build-steps" checked>
+                    <label for="build-steps">Build Steps Piece-by-Piece</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="show-history" checked>
+                    <label for="show-history">Show Previous Steps</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="show-roots" checked>
+                    <label for="show-roots">Highlight True Roots</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="show-error-bar">
+                    <label for="show-error-bar">Show Error Bar</label>
+                </div>
+            </div>
+
+            <div class="instructions" id="explore-instructions">
+                💡 Click anywhere on the graph to quickly set a new initial guess x₀
+            </div>
+        </aside>
+
+        <div class="canvas-container" id="canvas-container">
+            <canvas id="graph-canvas"></canvas>
+            
+            <div class="stats-panel floating-panel" id="stats-panel">
+                <div class="stat-row">
+                    <span class="stat-label">Iteration (n):</span>
+                    <span class="stat-value" id="stat-iter">0</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Current xₙ:</span>
+                    <span class="stat-value" id="stat-x">3.00000</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">f(xₙ):</span>
+                    <span class="stat-value" id="stat-fx">16.00000</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">f'(xₙ):</span>
+                    <span class="stat-value" id="stat-dfx">25.00000</span>
+                </div>
+            </div>
+            
+            <div class="practice-panel floating-panel" id="practice-panel">
+                <h3>Practice Mode</h3>
+                <ul class="quiz-steps" id="practice-steps">
+                    <li id="step-1" class="active"><b>Step 1:</b> Click on the curve to identify f(x₀)</li>
+                    <li id="step-2"><b>Step 2:</b> Move your mouse to set the tangent line</li>
+                    <li id="step-3"><b>Step 3:</b> Click on the x-axis to identify x₁</li>
+                </ul>
+                <div id="practice-dist-stat" style="margin-top: 0.5rem; font-size: 0.95rem; color: var(--accent); font-weight: 600; text-align: center;"></div>
+                <div id="practice-feedback"></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // State
+        let state = {
+            funcStr: "x^3 - 2x - 5",
+            func: null,
+            derivStr: "",
+            deriv: null,
+            x0: 3,
+            history: [], // Stores {x, fx, dfx} for each iteration
+            
+            // Mode State
+            mode: 'explore',
+            practiceStep: 0,
+            mousePos: { x: 0, y: 0, px: 0, py: 0 },
+            
+            // Options
+            options: {
+                showHistory: true,
+                showRoots: true,
+                buildSteps: true,
+                showErrorBar: false
+            },
+            substep: 1, // 1: x_n and f(x_n), 2: tangent, 3: next intercept
+            autoTimer: null,
+            roots: [],
+            
+            // Viewport
+            view: {
+                xMin: -5,
+                xMax: 5,
+                yMin: -20,
+                yMax: 20
+            }
+        };
+
+        // DOM Elements
+        const canvas = document.getElementById('graph-canvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+        
+        const presetSelect = document.getElementById('preset-select');
+        const funcInput = document.getElementById('function-input');
+        const guessInput = document.getElementById('guess-input');
+        
+        const stepBtn = document.getElementById('step-btn');
+        const autoBtn = document.getElementById('auto-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        
+        const chkHistory = document.getElementById('show-history');
+        const chkRoots = document.getElementById('show-roots');
+        const chkBuildSteps = document.getElementById('build-steps');
+        const chkErrorBar = document.getElementById('show-error-bar');
+        
+        const statIter = document.getElementById('stat-iter');
+        const statX = document.getElementById('stat-x');
+        const statFx = document.getElementById('stat-fx');
+        const statDfx = document.getElementById('stat-dfx');
+
+        // Initialize Mathjs parsing
+        function updateFunction() {
+            try {
+                state.funcStr = funcInput.value;
+                const node = math.parse(state.funcStr);
+                state.func = node.compile();
+                
+                // Calculate derivative
+                const derivNode = math.derivative(node, 'x');
+                state.derivStr = derivNode.toString();
+                state.deriv = derivNode.compile();
+                
+                // Scan for true roots for visualization
+                state.roots = [];
+                let prevY = evaluateF(-50);
+                for(let x = -49.9; x <= 50; x += 0.1) {
+                    let y = evaluateF(x);
+                    if (!isNaN(y) && !isNaN(prevY) && Math.sign(y) !== Math.sign(prevY)) {
+                        let rootX = x;
+                        for(let i=0; i<10; i++) {
+                            let fx = evaluateF(rootX);
+                            let dfx = evaluateDF(rootX);
+                            if(Math.abs(dfx) > 1e-10) rootX = rootX - fx/dfx;
+                        }
+                        if(Math.abs(evaluateF(rootX)) < 1e-5) state.roots.push(rootX);
+                    }
+                    prevY = y;
+                }
+                
+                reset();
+                funcInput.style.borderColor = 'var(--border-color)';
+            } catch (e) {
+                console.error("Invalid function", e);
+                funcInput.style.borderColor = 'var(--tangent-color)';
+            }
+        }
+
+        function evaluateF(x) { return state.func.evaluate({x: x}); }
+        function evaluateDF(x) { return state.deriv.evaluate({x: x}); }
+
+        function mathToPx(x, y) {
+            const px = ((x - state.view.xMin) / (state.view.xMax - state.view.xMin)) * canvas.width;
+            const py = canvas.height - ((y - state.view.yMin) / (state.view.yMax - state.view.yMin)) * canvas.height;
+            return {px, py};
+        }
+
+        function pxToMath(px, py) {
+            const x = (px / canvas.width) * (state.view.xMax - state.view.xMin) + state.view.xMin;
+            const y = state.view.yMin + ((canvas.height - py) / canvas.height) * (state.view.yMax - state.view.yMin);
+            return {x, y};
+        }
+
+        function resize() {
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            draw();
+        }
+        
+        function drawTextWithShadow(text, x, y, color) {
+            ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
+            ctx.shadowBlur = 4;
+            ctx.fillStyle = color;
+            ctx.fillText(text, x, y);
+            ctx.shadowBlur = 0;
+        }
+
+        function drawSmartLabel(text, px, py, color, offsetX, offsetY) {
+            ctx.font = 'bold 16px Inter';
+            const textW = ctx.measureText(text).width;
+            
+            let drawX = px + offsetX;
+            let drawY = py + offsetY;
+            ctx.textAlign = offsetX < 0 ? 'right' : 'left';
+            
+            if (ctx.textAlign === 'left' && drawX + textW > canvas.width - 15) {
+                drawX = px - Math.abs(offsetX);
+                ctx.textAlign = 'right';
+            } else if (ctx.textAlign === 'right' && drawX - textW < 15) {
+                drawX = px + Math.abs(offsetX);
+                ctx.textAlign = 'left';
+            }
+            
+            if (drawY < 25) {
+                drawY = py + Math.abs(offsetY);
+            } else if (drawY > canvas.height - 25) {
+                drawY = py - Math.abs(offsetY);
+            }
+            
+            drawTextWithShadow(text, drawX, drawY, color);
+            ctx.textAlign = 'left';
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawAxes();
+            drawFunction();
+            drawIterations();
+            if (state.options.showRoots) drawTrueRoots();
+            
+            updateFloatingPanelPosition();
+        }
+
+        let currentPanelPosId = null;
+
+        function updateFloatingPanelPosition() {
+            let activePanel = null;
+            
+            if (state.mode === 'practice') {
+                activePanel = document.getElementById('practice-panel');
+            } else {
+                activePanel = document.getElementById('stats-panel');
+            }
+            
+            if (!activePanel || activePanel.style.display === 'none') return;
+            
+            const boxW = activePanel.offsetWidth || 350;
+            const boxH = activePanel.offsetHeight || 200;
+            
+            const spot = findEmptySpot(boxW, boxH);
+            
+            if (spot.id !== currentPanelPosId) {
+                currentPanelPosId = spot.id;
+                activePanel.style.left = spot.x + 'px';
+                activePanel.style.top = spot.y + 'px';
+            }
+        }
+
+        function findEmptySpot(boxW, boxH) {
+            const margin = 20;
+            const cw = canvas.width;
+            const ch = canvas.height;
+            
+            const candidates = [
+                { id: 'TR', x: cw - boxW - margin, y: margin },
+                { id: 'TL', x: margin, y: margin },
+                { id: 'BR', x: cw - boxW - margin, y: ch - boxH - margin },
+                { id: 'BL', x: margin, y: ch - boxH - margin },
+                { id: 'TC', x: cw / 2 - boxW / 2, y: margin },
+                { id: 'BC', x: cw / 2 - boxW / 2, y: ch - boxH - margin }
+            ];
+            
+            let bestCandidate = candidates[0];
+            let minPenalty = Infinity;
+            const origin = mathToPx(0, 0);
+            
+            for (let c of candidates) {
+                let penalty = 0;
+                const bx1 = c.x, bx2 = c.x + boxW;
+                const by1 = c.y, by2 = c.y + boxH;
+                
+                if (origin.px > bx1 && origin.px < bx2) penalty += 500;
+                if (origin.py > by1 && origin.py < by2) penalty += 500;
+                
+                const startMathX = pxToMath(bx1, by1).x;
+                const endMathX = pxToMath(bx2, by1).x;
+                const step = (endMathX - startMathX) / 10;
+                for (let x = startMathX; x <= endMathX; x += step) {
+                    const y = evaluateF(x);
+                    if (isNaN(y)) continue;
+                    const py = mathToPx(x, y).py;
+                    if (py > by1 && py < by2) penalty += 150;
+                }
+                
+                for (let r of state.roots) {
+                    const pt = mathToPx(r, 0);
+                    if (pt.px > bx1 - 20 && pt.px < bx2 + 20 && pt.py > by1 - 20 && pt.py < by2 + 20) penalty += 800;
+                }
+                
+                for (let h of state.history) {
+                    const pt = mathToPx(h.x, h.fx);
+                    const gnd = mathToPx(h.x, 0);
+                    if (pt.px > bx1 - 20 && pt.px < bx2 + 20 && pt.py > by1 - 20 && pt.py < by2 + 20) penalty += 1000;
+                    if (gnd.px > bx1 - 20 && gnd.px < bx2 + 20 && gnd.py > by1 - 20 && gnd.py < by2 + 20) penalty += 1000;
+                }
+                
+                // Add a small hysteresis to prefer keeping the current position if it's "good enough"
+                if (c.id === currentPanelPosId) penalty -= 400;
+                
+                if (penalty < minPenalty) {
+                    minPenalty = penalty;
+                    bestCandidate = c;
+                }
+            }
+            
+            return bestCandidate;
+        }
+
+        function drawAxes() {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 2;
+            const origin = mathToPx(0, 0);
+            
+            if (origin.py > 0 && origin.py < canvas.height) {
+                ctx.beginPath();
+                ctx.moveTo(0, origin.py);
+                ctx.lineTo(canvas.width, origin.py);
+                ctx.stroke();
+            }
+            if (origin.px > 0 && origin.px < canvas.width) {
+                ctx.beginPath();
+                ctx.moveTo(origin.px, 0);
+                ctx.lineTo(origin.px, canvas.height);
+                ctx.stroke();
+            }
+        }
+        
+        function drawTrueRoots() {
+            ctx.fillStyle = 'var(--root-color)';
+            let avoidPoints = [];
+            if (state.history.length > 0) {
+                const current = state.history[state.history.length - 1];
+                if (state.substep >= 1 || state.mode === 'practice') avoidPoints.push(mathToPx(current.x, 0).px);
+                if (state.substep >= 3 && Math.abs(current.dfx) > 1e-10) {
+                    const nextX = current.x - current.fx / current.dfx;
+                    avoidPoints.push(mathToPx(nextX, 0).px);
+                }
+            }
+
+            for(let r of state.roots) {
+                const pt = mathToPx(r, 0);
+                if (pt.px > 0 && pt.px < canvas.width) {
+                    ctx.beginPath();
+                    ctx.arc(pt.px, pt.py, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    let tooClose = false;
+                    for(let avoidPx of avoidPoints) {
+                        if (Math.abs(avoidPx - pt.px) < 60) {
+                            tooClose = true;
+                            break;
+                        }
+                    }
+                    if (!tooClose) {
+                        drawSmartLabel(`Root ≈ ${r.toFixed(3)}`, pt.px, pt.py, '#ffffff', 12, -12);
+                    }
+                }
+            }
+        }
+
+        function drawFunction() {
+            ctx.strokeStyle = 'var(--accent)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            
+            const step = (state.view.xMax - state.view.xMin) / canvas.width;
+            let first = true;
+            
+            for (let x = state.view.xMin; x <= state.view.xMax; x += step) {
+                try {
+                    const y = evaluateF(x);
+                    if (math.isComplex(y) || isNaN(y)) continue;
+                    
+                    const {px, py} = mathToPx(x, y);
+                    
+                    if (first) {
+                        ctx.moveTo(px, py);
+                        first = false;
+                    } else {
+                        ctx.lineTo(px, py);
+                    }
+                } catch(e) {}
+            }
+            ctx.stroke();
+        }
+
+        function drawIterations() {
+            if (state.history.length === 0) return;
+
+            // Draw history tangents
+            if (state.options.showHistory && state.history.length > 1) {
+                ctx.strokeStyle = 'rgba(251, 113, 133, 0.3)';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < state.history.length - 1; i++) {
+                    const h = state.history[i];
+                    const slope = h.dfx;
+                    const b = h.fx - slope * h.x;
+                    const t1 = mathToPx(state.view.xMin, slope * state.view.xMin + b);
+                    const t2 = mathToPx(state.view.xMax, slope * state.view.xMax + b);
+                    ctx.beginPath();
+                    ctx.moveTo(t1.px, t1.py);
+                    ctx.lineTo(t2.px, t2.py);
+                    ctx.stroke();
+                }
+            }
+
+            // Draw history x values
+            if (state.options.showHistory && state.history.length > 1) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                for (let i = 0; i < state.history.length - 1; i++) {
+                    const h = state.history[i];
+                    const ground = mathToPx(h.x, 0);
+                    
+                    ctx.beginPath();
+                    ctx.arc(ground.px, ground.py, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    drawSmartLabel(`x${i}`, ground.px, ground.py, 'rgba(255, 255, 255, 0.6)', 8, 20);
+                }
+            }
+
+            const current = state.history[state.history.length - 1];
+            const pt = mathToPx(current.x, current.fx);
+            const ground = mathToPx(current.x, 0);
+            const n = state.history.length - 1;
+
+            if (state.substep >= 0 || state.mode === 'practice') {
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(ground.px, ground.py, 6, 0, Math.PI * 2);
+                ctx.fill();
+
+                drawSmartLabel(`x${n}`, ground.px, ground.py, '#ffffff', 8, 20);
+            }
+
+            if (state.substep >= 1) {
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 6]);
+                ctx.beginPath();
+                ctx.moveTo(ground.px, ground.py);
+                ctx.lineTo(pt.px, pt.py);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                
+                drawSmartLabel(`f(x${n})`, pt.px, pt.py, '#ffffff', 12, -12);
+
+                ctx.fillStyle = 'var(--accent)';
+                ctx.beginPath();
+                ctx.arc(pt.px, pt.py, 8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // Practice Mode Ghost Tangent
+            if (state.mode === 'practice' && state.practiceStep === 1) {
+                const dx = state.mousePos.x - current.x;
+                if (Math.abs(dx) > 1e-5) {
+                    const userSlope = (state.mousePos.y - current.fx) / dx;
+                    const b = current.fx - userSlope * current.x;
+                    const t1 = mathToPx(state.view.xMin, userSlope * state.view.xMin + b);
+                    const t2 = mathToPx(state.view.xMax, userSlope * state.view.xMax + b);
+                    
+                    ctx.strokeStyle = 'rgba(251, 113, 133, 0.5)';
+                    ctx.setLineDash([8, 8]);
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(t1.px, t1.py);
+                    ctx.lineTo(t2.px, t2.py);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+            }
+
+            const slope = current.dfx;
+            const b = current.fx - slope * current.x;
+            
+            if (state.substep >= 2) {
+                const x1 = state.view.xMin;
+                const y1 = slope * x1 + b;
+                const x2 = state.view.xMax;
+                const y2 = slope * x2 + b;
+                
+                const t1 = mathToPx(x1, y1);
+                const t2 = mathToPx(x2, y2);
+                
+                ctx.strokeStyle = 'var(--tangent-color)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(t1.px, t1.py);
+                ctx.lineTo(t2.px, t2.py);
+                ctx.stroke();
+            }
+
+            if (state.substep >= 3 && Math.abs(slope) > 1e-10) {
+                const nextX = current.x - current.fx / slope;
+                const nextPt = mathToPx(nextX, 0);
+                
+                ctx.fillStyle = 'var(--tangent-color)';
+                ctx.beginPath();
+                ctx.arc(nextPt.px, nextPt.py, 7, 0, Math.PI * 2);
+                ctx.fill();
+                
+                drawSmartLabel(`x${n+1}`, nextPt.px, nextPt.py, 'var(--tangent-color)', 8, -12);
+            }
+
+            // Practice Mode Distance Indicator
+            if (state.mode === 'practice' && state.options.showErrorBar && state.roots.length > 0) {
+                let nearestRoot = null;
+                let minDist = Infinity;
+                for (let r of state.roots) {
+                    let d = Math.abs(current.x - r);
+                    if (d < minDist) { minDist = d; nearestRoot = r; }
+                }
+                
+                if (nearestRoot !== null) {
+                    const groundCurrent = mathToPx(current.x, 0);
+                    const groundRoot = mathToPx(nearestRoot, 0);
+                    
+                    let py = groundCurrent.py + 45;
+                    // If the axis is too low on screen, draw the bracket above the axis
+                    if (py > canvas.height - 30) py = groundCurrent.py - 45;
+                    
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(groundCurrent.px, py - 8); ctx.lineTo(groundCurrent.px, py + 8);
+                    ctx.moveTo(groundRoot.px, py - 8); ctx.lineTo(groundRoot.px, py + 8);
+                    ctx.moveTo(groundCurrent.px, py); ctx.lineTo(groundRoot.px, py);
+                    ctx.stroke();
+                    
+                    ctx.font = '600 15px Inter';
+                    ctx.textAlign = 'center';
+                    drawTextWithShadow(`Error: ${minDist.toFixed(4)}`, (groundCurrent.px + groundRoot.px) / 2, py + (py > groundCurrent.py ? 22 : -12), '#ffffff');
+                    ctx.textAlign = 'left'; // reset
+                }
+            }
+        }
+
+        // Logic
+        function setMode(newMode) {
+            state.mode = newMode;
+            currentPanelPosId = null; // force reposition
+            
+            const exploreBtns = document.getElementById('explore-controls');
+            const exploreInst = document.getElementById('explore-instructions');
+            const practicePanel = document.getElementById('practice-panel');
+            const statsPanel = document.getElementById('stats-panel');
+            
+            if (state.mode === 'practice') {
+                if(state.autoTimer) toggleAutoRun();
+                exploreBtns.style.display = 'none';
+                exploreInst.style.display = 'none';
+                statsPanel.style.display = 'none';
+                practicePanel.style.display = 'block';
+                document.getElementById('btn-explore').classList.remove('active');
+                document.getElementById('btn-practice').classList.add('active');
+                
+                state.practiceStep = 0;
+                state.substep = 0; // Hide everything but ground point
+                updatePracticePrompt();
+            } else {
+                exploreBtns.style.display = 'flex';
+                exploreInst.style.display = 'block';
+                practicePanel.style.display = 'none';
+                statsPanel.style.display = 'block';
+                document.getElementById('btn-practice').classList.remove('active');
+                document.getElementById('btn-explore').classList.add('active');
+                state.substep = state.options.buildSteps ? 1 : 3;
+            }
+            draw();
+        }
+
+        function updatePracticePrompt() {
+            const n = state.history.length - 1;
+            const li1 = document.getElementById('step-1');
+            const li2 = document.getElementById('step-2');
+            const li3 = document.getElementById('step-3');
+            
+            li1.innerHTML = `<b>Step 1:</b> Click on the blue curve at x<sub>${n}</sub> to identify <b>f(x<sub>${n}</sub>)</b>.`;
+            li2.innerHTML = `<b>Step 2:</b> Move your mouse to set the tangent line. Click to lock.`;
+            li3.innerHTML = `<b>Step 3:</b> Click on the x-axis to identify the next guess <b>x<sub>${n+1}</sub></b>.`;
+            
+            li1.className = state.practiceStep === 0 ? 'active' : (state.practiceStep > 0 ? 'completed' : '');
+            li2.className = state.practiceStep === 1 ? 'active' : (state.practiceStep > 1 ? 'completed' : '');
+            li3.className = state.practiceStep === 2 ? 'active' : '';
+
+            if (state.roots.length > 0) {
+                const current = state.history[state.history.length - 1];
+                let minDist = Infinity;
+                for (let r of state.roots) {
+                    let d = Math.abs(current.x - r);
+                    if (d < minDist) minDist = d;
+                }
+                document.getElementById('practice-dist-stat').innerHTML = `Error (Distance to Root): <span style="color: #ffffff">${minDist.toFixed(4)}</span>`;
+            } else {
+                document.getElementById('practice-dist-stat').innerHTML = '';
+            }
+        }
+        
+        function showPracticeFeedback(msg, isSuccess) {
+            const fb = document.getElementById('practice-feedback');
+            fb.innerText = msg;
+            fb.style.color = isSuccess ? 'var(--root-color)' : 'var(--tangent-color)';
+            setTimeout(() => { if (fb.innerText === msg) fb.innerText = ''; }, 2500);
+        }
+
+        function handlePracticeClick(clickX, clickY, clickPx, clickPy) {
+            const current = state.history[state.history.length - 1];
+            
+            if (state.practiceStep === 0) {
+                const targetPx = mathToPx(current.x, current.fx);
+                const dist = Math.hypot(clickPx - targetPx.px, clickPy - targetPx.py);
+                
+                if (dist < 40) {
+                    showPracticeFeedback("Correct! You found f(x).", true);
+                    state.substep = 1;
+                    state.practiceStep = 1;
+                    updatePracticePrompt();
+                    draw();
+                } else {
+                    showPracticeFeedback("Not quite. Click the point on the blue curve.", false);
+                }
+            } 
+            else if (state.practiceStep === 1) {
+                const dx = clickX - current.x;
+                if (Math.abs(dx) < 1e-5) return;
+                
+                let userSlope = (clickY - current.fx) / dx;
+                const trueSlope = current.dfx;
+                
+                const error = Math.abs(userSlope - trueSlope);
+                // Allow +/- 20% error or absolute error of 0.5
+                if (error < Math.max(0.5, Math.abs(trueSlope * 0.20))) {
+                    showPracticeFeedback("Excellent! The tangent is drawn.", true);
+                    state.substep = 2;
+                    state.practiceStep = 2;
+                    updatePracticePrompt();
+                    draw();
+                } else {
+                    showPracticeFeedback("Slope is off. Try matching the curve's trajectory.", false);
+                }
+            }
+            else if (state.practiceStep === 2) {
+                const trueNextX = current.x - current.fx / current.dfx;
+                const targetPx = mathToPx(trueNextX, 0);
+                const dist = Math.hypot(clickPx - targetPx.px, clickPy - targetPx.py);
+                
+                if (dist < 50) { 
+                    const nextFx = evaluateF(trueNextX);
+                    const nextDfx = evaluateDF(trueNextX);
+                    
+                    let nearestRoot = null;
+                    let minDist = Infinity;
+                    let prevDist = Infinity;
+                    for (let r of state.roots) {
+                        let d = Math.abs(trueNextX - r);
+                        let pd = Math.abs(current.x - r);
+                        if (d < minDist) { minDist = d; nearestRoot = r; prevDist = pd; }
+                    }
+                    
+                    if (minDist < 1e-6) {
+                        showPracticeFeedback(`Root found!`, true);
+                    } else if (minDist < prevDist) {
+                        showPracticeFeedback(`Great! Distance to root decreased to ${minDist.toFixed(4)}.`, true);
+                    } else {
+                        showPracticeFeedback(`Oops! Distance to root increased!`, false);
+                    }
+                    
+                    state.history.push({
+                        x: trueNextX,
+                        fx: nextFx,
+                        dfx: nextDfx
+                    });
+                    
+                    state.practiceStep = 0;
+                    state.substep = 0; 
+                    
+                    updateStats();
+                    centerView(trueNextX);
+                    updatePracticePrompt();
+                    draw();
+                } else {
+                    showPracticeFeedback("Incorrect. Look where the pink tangent line intersects the x-axis.", false);
+                }
+            }
+        }
+
+        function toggleAutoRun() {
+            if (state.autoTimer) {
+                clearInterval(state.autoTimer);
+                state.autoTimer = null;
+                autoBtn.innerText = "Auto Run";
+                autoBtn.style.background = "var(--root-color)";
+                autoBtn.style.color = "#0f172a";
+            } else {
+                state.autoTimer = setInterval(step, 800);
+                autoBtn.innerText = "Stop Auto";
+                autoBtn.style.background = "var(--tangent-color)";
+                autoBtn.style.color = "#ffffff";
+            }
+        }
+
+        function reset() {
+            if (state.autoTimer) toggleAutoRun();
+            
+            state.x0 = parseFloat(guessInput.value);
+            const fx = evaluateF(state.x0);
+            const dfx = evaluateDF(state.x0);
+            
+            state.history = [{
+                x: state.x0,
+                fx: fx,
+                dfx: dfx
+            }];
+            
+            if (state.mode === 'practice') {
+                state.practiceStep = 0;
+                state.substep = 0;
+            } else {
+                state.substep = state.options.buildSteps ? 1 : 3;
+            }
+            
+            // Reset camera base bounds
+            state.view = { xMin: -5, xMax: 5, yMin: -20, yMax: 20 };
+            
+            // Expand camera to ensure all true roots are visible
+            for (let r of state.roots) {
+                state.view.xMin = Math.min(state.view.xMin, r - 2);
+                state.view.xMax = Math.max(state.view.xMax, r + 2);
+            }
+            
+            updateStats();
+            centerView(state.x0);
+            if (state.mode === 'practice') updatePracticePrompt();
+            draw();
+        }
+
+        function step() {
+            const current = state.history[state.history.length - 1];
+            
+            if (Math.abs(current.dfx) < 1e-10) {
+                if(state.autoTimer) toggleAutoRun();
+                alert("Derivative is extremely close to zero. Newton's method fails.");
+                return;
+            }
+            
+            if (state.options.buildSteps && state.substep < 3) {
+                state.substep++;
+                draw();
+                return;
+            }
+            
+            const nextX = current.x - current.fx / current.dfx;
+            const nextFx = evaluateF(nextX);
+            const nextDfx = evaluateDF(nextX);
+            
+            state.history.push({
+                x: nextX,
+                fx: nextFx,
+                dfx: nextDfx
+            });
+            
+            state.substep = state.options.buildSteps ? 1 : 3;
+            
+            updateStats();
+            centerView(nextX);
+            draw();
+            
+            if(state.autoTimer && Math.abs(nextFx) < 1e-8 && state.substep === 3) {
+                toggleAutoRun();
+            }
+        }
+
+        function updateStats() {
+            const current = state.history[state.history.length - 1];
+            statIter.innerText = state.history.length - 1;
+            statX.innerText = current.x.toFixed(6);
+            statFx.innerText = current.fx.toFixed(6);
+            statDfx.innerText = current.dfx.toFixed(6);
+        }
+
+        function centerView(targetX) {
+            let boundedX = Math.max(-500, Math.min(500, targetX));
+            let boundedFx = evaluateF(boundedX);
+            if (isNaN(boundedFx) || !isFinite(boundedFx)) boundedFx = 0;
+            boundedFx = Math.max(-2000, Math.min(2000, boundedFx));
+
+            // Continuously expand the camera bounds to encompass new points. Never shrink.
+            state.view.xMin = Math.min(state.view.xMin, boundedX - 2);
+            state.view.xMax = Math.max(state.view.xMax, boundedX + 2);
+            
+            state.view.yMin = Math.min(state.view.yMin, boundedFx - 5);
+            state.view.yMax = Math.max(state.view.yMax, boundedFx + 5);
+        }
+
+        // Event Listeners
+        window.addEventListener('resize', resize);
+        
+        const presets = {
+            standard: { f: "x^2 - 2", x0: 3 },
+            cycle: { f: "x^3 - 5x", x0: 1 },
+            diverge: { f: "atan(x)", x0: 1.5 },
+            zero: { f: "x^2 - 4", x0: 0 }
+        };
+
+        presetSelect.addEventListener('change', (e) => {
+            const val = e.target.value;
+            if (presets[val]) {
+                funcInput.value = presets[val].f;
+                guessInput.value = presets[val].x0;
+                updateFunction();
+            }
+        });
+
+        funcInput.addEventListener('input', () => presetSelect.value = 'custom');
+        guessInput.addEventListener('input', () => presetSelect.value = 'custom');
+        
+        funcInput.addEventListener('change', updateFunction);
+        guessInput.addEventListener('change', () => {
+            state.x0 = parseFloat(guessInput.value);
+            reset();
+        });
+        
+        stepBtn.addEventListener('click', step);
+        autoBtn.addEventListener('click', toggleAutoRun);
+        resetBtn.addEventListener('click', reset);
+        
+        chkHistory.addEventListener('change', (e) => { state.options.showHistory = e.target.checked; draw(); });
+        chkRoots.addEventListener('change', (e) => { state.options.showRoots = e.target.checked; draw(); });
+        chkErrorBar.addEventListener('change', (e) => { state.options.showErrorBar = e.target.checked; draw(); });
+        chkBuildSteps.addEventListener('change', (e) => { 
+            state.options.buildSteps = e.target.checked; 
+            if (!state.options.buildSteps && state.mode !== 'practice') state.substep = 3;
+            draw(); 
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            state.mousePos.px = e.clientX - rect.left;
+            state.mousePos.py = e.clientY - rect.top;
+            const mathPt = pxToMath(state.mousePos.px, state.mousePos.py);
+            state.mousePos.x = mathPt.x;
+            state.mousePos.y = mathPt.y;
+            
+            if (state.mode === 'practice' && state.practiceStep === 1) {
+                draw(); // Redraw ghost tangent
+            }
+        });
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+            const {x, y} = pxToMath(px, py);
+            
+            if (state.mode === 'practice') {
+                handlePracticeClick(x, y, px, py);
+            } else {
+                guessInput.value = x.toFixed(2);
+                state.x0 = x;
+                reset();
+            }
+        });
+
+        // Init
+        updateFunction();
+        resize();
+
+    </script>
+</body>
+</html>
